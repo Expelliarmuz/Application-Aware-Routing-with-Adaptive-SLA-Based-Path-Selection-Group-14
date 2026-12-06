@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Application-Aware Routing - Group 14</title>
+<style>
+.viz-root {
+  --surface-0: #f4f4f2; --surface-1: #ffffff; --border: #dcdcd8; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666; --accent: #257de0;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --cls-1: #257de0; --cls-2: #f47230; --cls-3: #00b894; --cls-4: #f2a600; --cls-5: #ee7fac;
+  --cls-6: #008a17; --cls-7: #6a4ce2; --cls-8: #ec4647;
+  --path-1: #6a4ce2; --path-2: #008a17; --path-3: #ee7fac;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, "Ubuntu", sans-serif; background: var(--surface-0); color: var(--text-primary); }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--surface-1); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+header .spacer { flex: 1; }
+main { padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+section.wide { grid-column: 1 / -1; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); margin: 0 0 10px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+td.num, th.num { text-align: right; }
+button { font: inherit; padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-1); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.danger { color: var(--critical); }
+button.on { background: var(--text-primary); color: #fff; border-color: var(--text-primary); }
+input, select { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-1); }
+input[type=number] { width: 76px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: 12px; background: var(--grid); color: var(--text-primary); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.status .ico { width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.card .top { display: flex; min-width: 0; align-items: center; gap: 8px; margin-bottom: 6px; }
+.card .name { font-weight: 600; white-space: nowrap; }
+.card .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+.card .metrics div b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card .metrics div span { font-size: 11px; color: var(--text-secondary); }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+.chart { position: relative; }
+.chart h3 { font-size: 13px; margin: 0 0 2px; font-weight: 600; }
+.chart .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.chart .legend span { display: inline-flex; align-items: center; gap: 4px; }
+.chart canvas { width: 100%; height: 170px; display: block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 3; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.log { max-height: 330px; overflow: auto; font-size: 12.5px; }
+.log td { white-space: normal; vertical-align: top; }
+.ev-reroute td { background: #eaf3fd; }
+.ev-static_no_reroute td, .ev-no_feasible_path td { background: #fff4e0; }
+.ev-home td, .ev-reset td, .ev-config td, .ev-class_added td, .ev-class_deleted td { background: #f1eefc; }
+#msg { font-size: 13px; }
+#msg.err { color: var(--critical); }
+#msg.ok { color: #006c10; }
+svg text { font: 12px system-ui, sans-serif; fill: var(--text-primary); }
+svg .lnk { cursor: pointer; }
+svg .lnk:hover line { stroke-width: 7; }
+.req td input { width: 70px; }
+.req td input.lbl { width: 150px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.steps li { padding: 4px 10px; border-radius: 99px; background: var(--grid); font-size: 12.5px; color: var(--text-secondary); }
+.steps li.done { background: #e3f6e6; color: #006c10; }
+.steps li.now { background: var(--accent); color: #fff; font-weight: 600; }
+.story { font-size: 13.5px; }
+.story p { margin: 4px 0 8px; }
+.story .cl { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.story .cl .dot { position: relative; top: 1px; }
+.story .bad { color: var(--critical); font-weight: 600; }
+.story .ok { color: #006c10; font-weight: 600; }
+.story .sayit { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin: 10px 0 0; font-style: italic; }
+.story .wait { background: #fff4e0; border-radius: 6px; padding: 6px 10px; font-weight: 600; }
+.story .wait.done { background: #e3f6e6; color: #006c10; }
+.chart .what { font-size: 12px; color: var(--text-secondary); margin: 0 0 4px; }
+</style>
+</head>
+<body class="viz-root">
+<header>
+  <h1>Application-Aware Routing with Adaptive SLA-Based Path Selection <span class="muted" style="font-weight:400">Topic 8, Group 14</span></h1>
+  <span class="seg" title="Adaptive: reroute on violations. Static: only log them.">
+    <button id="modeA" onclick="setMode('adaptive')">Adaptive</button>
+    <button id="modeS" onclick="setMode('static')">Static</button>
+  </span>
+  <span id="ctl" class="pill">connecting...</span>
+  <span class="spacer"></span>
+  <span id="msg"></span>
+</header>
+<main>
+  <section>
+    <h2>Network and paths</h2>
+    <svg id="topo" viewBox="0 0 640 262" width="100%"><g id="tbase"></g><g id="pk"></g></svg>
+    <label class="small muted" style="display:block;margin:2px 0 4px"><input type="checkbox" id="showpk" checked> show packet animation (dot colour = application, line colour = path, grey dots = probes, red &times; = lost packet; drawn from the controller's live state)</label>
+    <table id="paths"></table>
+    <p class="muted small" style="margin:6px 0 0">Click a link in the picture to select it for a change. Changed links are drawn dashed.</p>
+  </section>
+
+  <section>
+    <h2>Change a link parameter (selected by the instructor)</h2>
+    <div class="row">
+      <label>Link <select id="lk" onchange="fillLink()"></select></label>
+      <label>bw <input id="lbw" type="number" step="0.1" min="0.1"> Mbit/s</label>
+    </div>
+    <div class="small" id="lkinfo" style="margin:2px 0 4px"></div>
+    <div class="row">
+      <label>delay <input id="ldl" type="number" step="1" min="0"> ms</label>
+      <label>loss <input id="lls" type="number" step="0.1" min="0" max="100"> %</label>
+      <button class="primary" onclick="applyLink()">Apply</button>
+      <button onclick="resetLink(false)">Reset this link</button>
+      <button onclick="resetLink(true)" title="All links back to design values and every application back on its preferred path">Reset all</button>
+    </div>
+    <div class="row small"><span class="muted">Presets:</span>
+      <button class="pre" data-k="s2-s3" data-f="delay" data-v="30" onclick="preset('s2-s3',{delay:30})">Test 4a: delay on P1 (s2-s3 delay 30)</button>
+      <button class="pre" data-k="s6-s7" data-f="loss" data-v="5" onclick="preset('s6-s7',{loss:5})">Test 4b: loss on P3 (s6-s7 loss 5)</button>
+      <button class="pre" data-k="s4-s5" data-f="bw" data-v="5" onclick="preset('s4-s5',{bw:5})">Test 3: squeeze P2 (s4-s5 bw 5)</button>
+      <button id="t5" onclick="test5()">Test 5: static + delay on P1</button>
+    </div>
+    <p class="muted small" style="margin:2px 0 0">Nothing runs on its own: a fresh topo.py starts with every link at its design value and no traffic.
+      A dark button means that change is still on the link (a page refresh does not undo it); click it again to undo it.
+      Reset all (and Stop everything) also puts every application back on its preferred path (A on P1, B on P2, C on P3) and restarts the 20 s warm-up.
+      Demo order: Start probes + all classes &rarr; baseline &rarr; 4a &rarr; Reset all &rarr; 4b &rarr; Reset all &rarr; 3 &rarr; Reset all &rarr; 5
+      &rarr; Reset all &rarr; finally two presets together to show "no feasible path". Wait for every class to say "meets SLA" before each new test.</p>
+    <h2 style="margin-top:14px">Traffic</h2>
+    <div class="row">
+      <button class="primary" onclick="traffic('start','all')">Start probes + all classes</button>
+      <button class="danger" onclick="traffic('stop','all')">Stop everything</button>
+      <button onclick="traffic('start','probes')">Start probes only</button>
+    </div>
+    <p class="muted small" style="margin:4px 0 0">Start probes first; the controller waits 20 s for the loss window to fill before it decides anything.
+      The same changes still work from the <code>mininet&gt;</code> prompt (<code>linkset</code>), which the page picks up too.</p>
+    <h2 style="margin-top:16px">Current status</h2>
+    <div class="story" id="story"><p class="muted">Waiting for the first update...</p></div>
+  </section>
+
+  <section class="wide">
+    <h2>Applications: throughput, delay and loss per application</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Live measurements <span class="muted" style="text-transform:none;letter-spacing:0">(last 3 minutes, vertical lines = reroutes)</span></h2>
+    <div class="charts" id="charts"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Application requirements (saved to config/requirements.json, applied within 2 s)</h2>
+    <table class="req" id="req"></table>
+    <div class="row">
+      <button onclick="addRow()">+ Add a class</button>
+      <span class="muted small">Source h1-h3, destination h4-h6. Leave a limit empty if it does not apply.
+        "Prefer" picks among feasible paths: rtt = lowest delay, loss = lowest loss, free = most spare capacity.</span>
+    </div>
+    <div class="row">
+      <b class="small">Controller:</b>
+      <label class="small">violations before acting <input id="p_viol" type="number" min="1" max="20"></label>
+      <label class="small">hold-down <input id="p_hold" type="number" min="0" max="600"> s</label>
+      <label class="small">RTT margin <input id="p_rtt" type="number" step="0.05" min="0.1" max="1"> x limit</label>
+      <label class="small">capacity margin <input id="p_cap" type="number" step="0.05" min="1" max="5"> x demand</label>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="saveReq()">Save requirements</button>
+      <button onclick="loadReq(true)">Discard edits</button>
+      <span id="reqmsg" class="small"></span>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2>Controller decisions <label class="small" style="text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="showv"> show every violation count</label></h2>
+    <div class="log"><table id="log"></table></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const WINDOW = 180;              // seconds shown in the charts
+const POLL = 2000;
+let S = null;                    // last /api/state
+let hist = [];                   // [{t, cls:{A:{mbps,delay,loss}}, path:{1:{rtt,loss}}}]
+let reqDirty = false, linkTouched = false;
+const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+const CLASS_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => css('--cls-' + i));
+const PATH_COLORS = {1: css('--path-1'), 2: css('--path-2'), 3: css('--path-3')};
+const fmt = (v, d = 1) => (v === null || v === undefined || isNaN(v)) ? '-' : Number(v).toFixed(d);
+const ms = s => parseFloat(String(s).replace('ms', ''));
+function classColor(name) {
+  const names = Object.keys((S && S.config && S.config.classes) || {}).sort(
+    (a, b) => S.config.classes[a].cookie - S.config.classes[b].cookie);
+  const i = names.indexOf(name);
+  return CLASS_COLORS[(i < 0 ? 0 : i) % CLASS_COLORS.length];
+}
+function say(text, ok = true) {
+  const m = document.getElementById('msg');
+  m.textContent = text; m.className = ok ? 'ok' : 'err';
+  clearTimeout(say.t); say.t = setTimeout(() => m.textContent = '', 8000);
+}
+async function post(url, body) {
+  try {
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    say(j.message, j.ok);
+    poll();
+    return j.ok;
+  } catch (e) { say('UI server not reachable: ' + e, false); return false; }
+}
+
+// ---------------- polling ----------------
+async function poll() {
+  try {
+    const r = await fetch('/api/state', {cache: 'no-store'});
+    S = await r.json();
+  } catch (e) {
+    document.getElementById('ctl').textContent = 'UI server not reachable (is topo.py running?)';
+    return;
+  }
+  record();
+  render();
+}
+function record() {
+  const t = S.time, row = {t, cls: {}, path: {}};
+  const mon = S.monitor, ada = S.adaptive;
+  const monFresh = mon && t - mon.time < 6;
+  for (const [name, c] of Object.entries(S.config.classes || {})) {
+    const a = S.apps[name];
+    const fresh = a && t - a.time < 5;
+    const p = ada && ada.classes[name] ? ada.classes[name].path : c.home;
+    const pm = monFresh && mon.paths[p];
+    row.cls[name] = {
+      mbps: fresh ? a.mbps : (monFresh && mon.classes[name] !== undefined ? mon.classes[name] : null),
+      delay: c.proto === 'udp' ? (fresh ? a.delay_ms : null) : (pm ? pm.rtt_ms : null),
+      loss: c.proto === 'udp' ? (fresh ? a.loss_pct : null) : null,
+    };
+  }
+  if (monFresh) for (const p of ['1', '2', '3']) row.path[p] = {rtt: mon.paths[p].rtt_ms, loss: mon.paths[p].loss_pct};
+  hist.push(row);
+  while (hist.length && hist[0].t < t - WINDOW - 4) hist.shift();
+}
+
+// ---------------- rendering ----------------
+function render() {
+  renderHeader(); renderTopo(); renderStory(); renderPresets(); renderPaths(); renderLinkForm(); renderCards(); renderCharts(); renderLog();
+  if (!reqDirty) loadReq(false);
+}
+function renderHeader() {
+  const ada = S.adaptive, mon = S.monitor, t = S.time;
+  const mode = (ada && t - ada.time < 6) ? ada.mode : (S.config.mode || 'adaptive');
+  document.getElementById('modeA').className = mode === 'adaptive' ? 'on' : '';
+  document.getElementById('modeS').className = mode === 'static' ? 'on' : '';
+  let txt, col;
+  if (!ada || t - ada.time > 6) { txt = 'controller not running (start osken-manager)'; col = css('--critical'); }
+  else if (!mon || !mon.probe_fresh) { txt = 'controller up, no probe data (start probes)'; col = css('--warning'); }
+  else if (ada.warmup_left === null || ada.warmup_left > 0) { txt = 'warming up, ' + fmt(ada.warmup_left || 20, 0) + ' s'; col = css('--warning'); }
+  else { txt = 'controller running, ' + mode + ' mode'; col = css('--good'); }
+  document.getElementById('ctl').innerHTML = `<span class="dot" style="background:${col}"></span>${txt}`;
+}
+function classesOnPath(p) {
+  const ada = S.adaptive;
+  return Object.keys(S.config.classes || {}).filter(n => {
+    const cp = ada && ada.classes[n] ? ada.classes[n].path : S.config.classes[n].home;
+    return String(cp) === String(p);
+  });
+}
+const POS = {s1: [130, 135], s8: [510, 135], s2: [225, 50], s3: [415, 50], s4: [225, 135], s5: [415, 135], s6: [225, 220], s7: [415, 220],
+  h1: [40, 85], h2: [40, 135], h3: [40, 185], h4: [600, 85], h5: [600, 135], h6: [600, 185]};
+const MID = {1: ['s2', 's3'], 2: ['s4', 's5'], 3: ['s6', 's7']};
+function renderTopo() {
+  const pos = {s1: [130, 135], s8: [510, 135], s2: [225, 50], s3: [415, 50], s4: [225, 135], s5: [415, 135], s6: [225, 220], s7: [415, 220]};
+  const hosts = {h1: [40, 85], h2: [40, 135], h3: [40, 185], h4: [600, 85], h5: [600, 135], h6: [600, 185]};
+  const pathOf = {'s1-s2': 1, 's2-s3': 1, 's3-s8': 1, 's1-s4': 2, 's4-s5': 2, 's5-s8': 2, 's1-s6': 3, 's6-s7': 3, 's7-s8': 3};
+  const sel = document.getElementById('lk').value;
+  let h = '';
+  for (const [n, [x, y]] of Object.entries(hosts)) {
+    const sw = ['h1', 'h2', 'h3'].includes(n) ? pos.s1 : pos.s8;
+    h += `<line x1="${x}" y1="${y}" x2="${sw[0]}" y2="${sw[1]}" stroke="${css('--border')}" stroke-width="2"/>`;
+  }
+  for (const k of S.core_links) {
+    const [a, b] = k.split('-'), st = S.links[k], d = S.design[k];
+    const changed = st.bw != d.bw || st.delay != d.delay || st.loss != d.loss;
+    const [x1, y1] = pos[a], [x2, y2] = pos[b];
+    const col = PATH_COLORS[pathOf[k]];
+    h += `<g class="lnk" onclick="pickLink('${k}')"><title>${k}: ${st.bw} Mbit/s, ${st.delay}, ${st.loss}% loss (click to change)</title>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="16"/>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${k === sel ? 6 : 3}" ${changed ? 'stroke-dasharray="7 4"' : ''} stroke-linecap="round"/></g>`;
+    if (a !== 's1' && b !== 's8') {
+      h += `<text x="${(x1 + x2) / 2}" y="${y1 - 9}" text-anchor="middle"><tspan style="fill:${col};font-weight:700">P${pathOf[k]}</tspan>  <tspan ${changed ? 'font-weight="700"' : ''}>${st.bw}M ${st.delay} ${st.loss}%</tspan></text>`;
+    }
+  }
+  for (const [n, [x, y]] of Object.entries(pos)) {
+    h += `<rect x="${x - 17}" y="${y - 13}" width="34" height="26" rx="5" fill="${css('--surface-1')}" stroke="${css('--text-secondary')}"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n.toUpperCase()}</text>`;
+  }
+  for (const [n, [x, y]] of Object.entries(hosts)) {
+    h += `<circle cx="${x}" cy="${y}" r="13" fill="${css('--surface-0')}" stroke="${css('--text-secondary')}"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n}</text>`;
+  }
+  const py = {1: 50, 2: 135, 3: 220};
+  for (const p of [1, 2, 3]) {
+    const names = classesOnPath(p);
+    names.forEach((n, i) => {
+      const x = 300 + i * 30 - (names.length - 1) * 15 + 20, y = py[p] + 17;
+      h += `<circle cx="${x}" cy="${y}" r="9" fill="${classColor(n)}" stroke="${css('--surface-1')}" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:10px">${n.slice(0, 2)}</text>`;
+    });
+  }
+  const ev = (S.decisions || []).filter(d => ['reroute', 'static_no_reroute'].includes(d.event) && S.time - d.time < 10).pop();
+  if (ev) {
+    const txt = ev.event === 'reroute' ? `Class ${ev.class} moved P${ev.path} \u2192 P${ev.new_path}`
+      : `Static: ${ev.class} would move P${ev.path} \u2192 P${ev.new_path}, but stays`;
+    const col = ev.event === 'reroute' ? css('--accent') : css('--serious');
+    h += `<rect x="190" y="2" width="260" height="22" rx="11" fill="${col}"/><text x="320" y="17" text-anchor="middle" style="fill:#fff;font-weight:700">${txt}</text>`;
+  }
+  document.getElementById('tbase').innerHTML = h;
+}
+function renderPaths() {
+  const mon = S.monitor, fresh = mon && S.time - mon.time < 6;
+  let h = '<tr><th>Path</th><th class="num">RTT ms</th><th class="num">Loss %</th><th class="num">Cap Mbit/s</th><th class="num">Used</th><th class="num">Free</th><th>Classes on it</th></tr>';
+  for (const p of ['1', '2', '3']) {
+    const m = fresh ? mon.paths[p] : {};
+    const chips = classesOnPath(p).map(n => `<span class="pill"><span class="dot" style="background:${classColor(n)}"></span>${n}</span>`).join(' ');
+    h += `<tr><td><span class="dot" style="background:${PATH_COLORS[p]}"></span> P${p} <span class="muted small">${S.path_links[p].join(' ')}</span></td>
+      <td class="num">${fmt(m.rtt_ms)}</td><td class="num">${fmt(m.loss_pct)}</td><td class="num">${fmt(m.capacity, 0)}</td>
+      <td class="num">${fmt(m.used, 2)}</td><td class="num">${fmt(m.free, 2)}</td><td>${chips}</td></tr>`;
+  }
+  document.getElementById('paths').innerHTML = h;
+}
+function renderLinkForm() {
+  const sel = document.getElementById('lk');
+  if (!sel.options.length) {
+    sel.innerHTML = S.core_links.map(k => `<option>${k}</option>`).join('');
+    sel.value = 's2-s3';
+  }
+  if (!linkTouched) fillLink();
+  const k = sel.value, p = Object.keys(S.path_links).find(q => S.path_links[q].includes(k));
+  const on = p ? classesOnPath(p) : [];
+  document.getElementById('lkinfo').innerHTML = p ? `<b>${k}</b> is part of <b>P${p}</b>. Applications on P${p} now: ` +
+    (on.length ? on.map(n => `<span class="pill"><span class="dot" style="background:${classColor(n)}"></span>${n}</span>`).join(' ') + ' (a change here affects them)' : 'none, so a change here moves nobody') +
+    '. To affect another application, pick a link on the path it is using (see "Classes on it").' : '';
+}
+function fillLink() {
+  const st = S.links[document.getElementById('lk').value];
+  document.getElementById('lbw').value = st.bw;
+  document.getElementById('ldl').value = ms(st.delay);
+  document.getElementById('lls').value = st.loss;
+  linkTouched = false;
+  if (S) renderTopo();
+}
+function pickLink(k) { document.getElementById('lk').value = k; fillLink(); }
+['lbw', 'ldl', 'lls'].forEach(id => document.addEventListener('input', e => { if (e.target.id === id) linkTouched = true; }));
+async function applyLink() {
+  const body = {link: document.getElementById('lk').value, bw: +document.getElementById('lbw').value,
+    delay: +document.getElementById('ldl').value, loss: +document.getElementById('lls').value};
+  if (await post('/api/link', body)) linkTouched = false;
+}
+async function resetLink(all) {
+  if (await post('/api/link', all ? {reset: 'all'} : {link: document.getElementById('lk').value, reset: true})) linkTouched = false;
+  if (all) await post('/api/home', {});          // and every app back on its home path
+}
+function presetOn(b) {
+  const st = S.links[b.dataset.k], f = b.dataset.f, v = +b.dataset.v;
+  return f === 'delay' ? ms(st.delay) === v : +st[f] === v;
+}
+function curMode() { const a = S.adaptive; return (a && S.time - a.time < 6) ? a.mode : (S.config.mode || 'adaptive'); }
+function t5On() { return curMode() === 'static' && ms(S.links['s2-s3'].delay) === 30; }
+function renderPresets() {
+  document.querySelectorAll('button.pre').forEach(b => b.classList.toggle('on', presetOn(b)));
+  document.getElementById('t5').classList.toggle('on', t5On());
+}
+async function test5() {
+  if (t5On()) { await post('/api/link', {link: 's2-s3', reset: true}); await setMode('adaptive'); return; }
+  await setMode('static');
+  const st = S.links['s2-s3'];
+  if (ms(st.delay) !== 30) await post('/api/link', {link: 's2-s3', bw: st.bw, delay: 30, loss: st.loss});
+  pickLink('s2-s3');
+}
+function preset(k, ch) {
+  const st = S.links[k];
+  const b = document.querySelector(`button.pre[data-k="${k}"]`);
+  if (b && presetOn(b)) { post('/api/link', {link: k, reset: true}); pickLink(k); return; }
+  post('/api/link', Object.assign({link: k, bw: st.bw, delay: ms(st.delay), loss: st.loss}, ch));
+  pickLink(k);
+}
+async function traffic(action, what) {
+  const ok = await post('/api/traffic', {action, what});
+  if (ok && action === 'stop' && what === 'all') await post('/api/home', {});   // next start begins on home paths
+}
+
+function statusOf(name) {
+  const ada = S.adaptive, a = ada && ada.classes[name];
+  const c = S.config.classes[name], app = S.apps[name];
+  if (!ada || S.time - ada.time > 6) return ['unknown', css('--text-secondary'), '?', 'controller not running'];
+  if (!sending(name)) return S.traffic[name] ? ['starting', css('--text-secondary'), '…', 'warming up'] : ['idle', css('--text-secondary'), '–', 'no traffic'];
+  if (!probesFresh()) return ['sending', css('--text-secondary'), '…', 'no probe data, so no checks'];
+  if (!a || !a.active) return ['starting', css('--text-secondary'), '…', 'warming up'];
+  if (a.reason) return [`violation ${a.count}/${ada.params.violations}`, css('--critical'), '!', a.reason];
+  if (a.hold_left > 0) return ['OK, hold-down ' + fmt(a.hold_left, 0) + ' s', css('--good'), '✓', 'just rerouted'];
+  return ['meets SLA', css('--good'), '✓', ''];
+}
+function reqText(c) {
+  const r = [];
+  if (c.rtt_max != null) r.push('RTT ≤ ' + c.rtt_max + ' ms');
+  if (c.loss_max != null) r.push('loss ≤ ' + c.loss_max + '%');
+  if (c.tput_min != null) r.push('throughput ≥ ' + c.tput_min + ' Mbit/s');
+  return r.join(', ');
+}
+function renderCards() {
+  let h = '';
+  const last = hist[hist.length - 1] || {cls: {}};
+  for (const [name, c] of Object.entries(S.config.classes || {})) {
+    const ada = S.adaptive, p = ada && ada.classes[name] ? ada.classes[name].path : c.home;
+    const [st, col, ico, why] = statusOf(name);
+    const m = last.cls[name] || {}, app = S.apps[name];
+    const thirdLabel = c.proto === 'tcp' ? 'TCP retransmits /s' : 'loss % (1 s)';
+    const third = c.proto === 'tcp' ? (app && S.time - app.time < 5 ? app.retr : null) : m.loss;
+    const delayLabel = c.proto === 'tcp' ? 'path RTT ms' : 'one-way delay ms';
+    const running = !!S.traffic[name];
+    h += `<div class="card"><div class="top"><span class="dot" style="background:${classColor(name)}"></span>
+      <span class="name">Class ${name}</span><span class="muted small lbl">${c.label || ''}</span><span style="flex:1"></span>
+      <span class="pill">on P${p}</span></div>
+      <div class="status" title="${why}"><span class="ico" style="background:${col}">${ico}</span>${st}</div>
+      <div class="muted small" style="margin-top:2px">${why}</div>
+      <div class="metrics"><div><b>${fmt(m.mbps, 2)}</b><span>Mbit/s</span></div>
+        <div><b>${fmt(m.delay)}</b><span>${delayLabel}</span></div>
+        <div><b>${fmt(third, c.proto === 'tcp' ? 0 : 1)}</b><span>${thirdLabel}</span></div></div>
+      <div class="small muted">${c.proto.toUpperCase()} ${c.src}→${c.dst} port ${c.port}, ${c.demand} Mbit/s · needs ${reqText(c)}</div>
+      <div class="row"><button onclick="traffic('${running ? 'stop' : 'start'}','${name}')">${running ? 'Stop' : 'Start'} ${name}</button></div></div>`;
+  }
+  document.getElementById('cards').innerHTML = h;
+}
+
+// ---------------- charts ----------------
+const CHARTS = [
+  {id: 'tput', title: 'Throughput per class (Mbit/s)', kind: 'cls', key: 'mbps',
+   what: 'Data rate each application achieves. Show: B stays above its dashed 8 line; squeeze P2 and B drops, then recovers after it moves.'},
+  {id: 'delay', title: 'Delay per class (ms): UDP one-way at receiver, TCP = its path RTT', kind: 'cls', key: 'delay',
+   what: 'Delay each application experiences. Show: add delay on P1 and A jumps up, then falls back after A moves to P3.'},
+  {id: 'loss', title: 'Packet loss per UDP class (% per second)', kind: 'cls', key: 'loss', udpOnly: true,
+   what: 'Loss each application experiences. Show: add loss on P3 and C climbs over its dashed 1% line, then drops after C moves to P2.'},
+  {id: 'prtt', title: 'Path RTT from probes (ms)', kind: 'path', key: 'rtt',
+   what: 'The probes\' view of each road (what the controller decides on). Show: the changed path steps up the moment you apply the change.'},
+  {id: 'ploss', title: 'Path loss from probes (% over 20 s)', kind: 'path', key: 'loss',
+   what: 'Same for loss, averaged over 20 s, so it climbs over a few seconds. P1 sits near 1-2% by design.'},
+];
+function setupCharts() {
+  document.getElementById('charts').innerHTML = CHARTS.map(c =>
+    `<div class="chart" id="c_${c.id}"><h3>${c.title}</h3><p class="what">${c.what}</p><div class="legend"></div><canvas></canvas><div class="tip"></div></div>`).join('');
+  for (const c of CHARTS) {
+    const el = document.getElementById('c_' + c.id), cv = el.querySelector('canvas'), tip = el.querySelector('.tip');
+    cv.addEventListener('mousemove', e => { c.hover = e.offsetX; drawChart(c); showTip(c, el, tip, e); });
+    cv.addEventListener('mouseleave', () => { c.hover = null; tip.style.display = 'none'; drawChart(c); });
+  }
+}
+function seriesOf(c) {
+  if (c.kind === 'path') return ['1', '2', '3'].map(p => ({name: 'P' + p, key: p, color: PATH_COLORS[p]}));
+  return Object.entries(S.config.classes || {}).filter(([n, cl]) => !c.udpOnly || cl.proto === 'udp')
+    .map(([n]) => ({name: n, key: n, color: classColor(n)}));
+}
+function val(row, c, s) {
+  const o = c.kind === 'path' ? row.path[s.key] : row.cls[s.key];
+  return o ? o[c.key] : null;
+}
+function limitsOf(c) {             // dashed requirement lines in the class charts
+  const out = [];
+  if (c.kind !== 'cls') return out;
+  for (const [n, cl] of Object.entries(S.config.classes || {})) {
+    if (c.key === 'mbps' && cl.tput_min != null) out.push({v: cl.tput_min, color: classColor(n), label: n + ' min'});
+    if (c.key === 'loss' && cl.proto === 'udp' && cl.loss_max != null) out.push({v: cl.loss_max, color: classColor(n), label: n + ' max'});
+  }
+  return out;
+}
+function drawChart(c) {
+  const el = document.getElementById('c_' + c.id), cv = el.querySelector('canvas');
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const series = seriesOf(c);
+  el.querySelector('.legend').innerHTML = series.map(s => `<span><span class="dot" style="background:${s.color}"></span>${s.name}</span>`).join('') +
+    (limitsOf(c).length ? '<span>- - - requirement</span>' : '');
+  const now = S.time, t0 = now - WINDOW, L = 40, R = 30, T = 8, B = 20;
+  const x = t => L + (t - t0) / WINDOW * (W - L - R);
+  let ymax = 0;
+  for (const row of hist) for (const s of series) { const v = val(row, c, s); if (v != null && v > ymax) ymax = v; }
+  for (const l of limitsOf(c)) ymax = Math.max(ymax, l.v);
+  ymax = niceMax(ymax || 1);
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  c.geom = {x, y, t0, L, R, W};
+  g.font = '11px system-ui, sans-serif'; g.fillStyle = css('--text-secondary'); g.strokeStyle = css('--grid'); g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = ymax * i / 4, yy = Math.round(y(v)) + .5;
+    g.beginPath(); g.moveTo(L, yy); g.lineTo(W - R, yy); g.stroke();
+    g.textAlign = 'right'; g.fillText(+v.toFixed(v < 10 ? 1 : 0), L - 5, yy + 4);
+  }
+  g.textAlign = 'center';
+  for (let s = 0; s <= WINDOW; s += 60) g.fillText(s === WINDOW ? 'now' : '-' + (WINDOW - s) + ' s', x(t0 + s), H - 5);
+  // reroutes and link changes as vertical markers
+  for (const d of S.decisions) {
+    if (d.time < t0 || !['reroute', 'config'].includes(d.event)) continue;
+    const xx = Math.round(x(d.time)) + .5;
+    g.strokeStyle = d.event === 'reroute' ? classColor(d.class) : css('--text-secondary'); g.setLineDash([2, 3]);
+    g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, H - B); g.stroke(); g.setLineDash([]);
+    g.fillStyle = css('--text-primary'); g.textAlign = 'left';
+    g.fillText(d.event === 'reroute' ? `${d.class}→P${d.new_path}` : (/^mode static/.test(d.detail) ? 'static' : 'adaptive'), xx + 3, T + 10);
+  }
+  for (const l of limitsOf(c)) {
+    g.strokeStyle = l.color; g.setLineDash([6, 4]); g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(L, y(l.v)); g.lineTo(W - R, y(l.v)); g.stroke(); g.setLineDash([]);
+  }
+  for (const s of series) {
+    g.strokeStyle = s.color; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+    let pen = false, lastPt = null;
+    for (const row of hist) {
+      const v = val(row, c, s);
+      if (v == null || row.t < t0) { pen = false; continue; }
+      const px = x(row.t), py = y(v);
+      pen ? g.lineTo(px, py) : g.moveTo(px, py); pen = true; lastPt = [px, py];
+    }
+    g.stroke();
+    if (lastPt) { g.fillStyle = css('--text-primary'); g.textAlign = 'left'; g.fillText(s.name, lastPt[0] + 4, lastPt[1] + 4); }
+  }
+  if (c.hover != null && c.hover > L && c.hover < W - R) {
+    g.strokeStyle = css('--text-secondary'); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(c.hover + .5, T); g.lineTo(c.hover + .5, H - B); g.stroke();
+  }
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+function showTip(c, el, tip, e) {
+  if (!c.geom || !hist.length) return;
+  const t = c.geom.t0 + (e.offsetX - c.geom.L) / (c.geom.W - c.geom.L - c.geom.R) * WINDOW;
+  let best = hist[0];
+  for (const r of hist) if (Math.abs(r.t - t) < Math.abs(best.t - t)) best = r;
+  const lines = seriesOf(c).map(s => `<span class="dot" style="background:${s.color}"></span> ${s.name}: <b>${fmt(val(best, c, s), 2)}</b>`);
+  tip.innerHTML = `<div class="muted">${new Date(best.t * 1000).toLocaleTimeString()}</div>` + lines.join('<br>');
+  tip.style.display = 'block';
+  tip.style.left = Math.min(e.offsetX + 14, el.clientWidth - 140) + 'px';
+  tip.style.top = (e.offsetY + 20) + 'px';
+}
+function renderCharts() { for (const c of CHARTS) drawChart(c); }
+
+// ---------------- decision log ----------------
+function renderLog() {
+  const showV = document.getElementById('showv').checked;
+  const rows = S.decisions.filter(d => showV || d.event !== 'violation').slice(-40).reverse();
+  const names = {reroute: 'REROUTE', confirmed: 'rules confirmed', reevaluate: 'link change, re-check', violation: 'violation',
+    no_feasible_path: 'no feasible path', static_no_reroute: 'static: would move', config: 'requirements changed',
+    class_added: 'class added', class_deleted: 'class deleted', home: 'back to preferred path', reset: 'reset: warm-up restarts'};
+  let h = '<tr><th>Time</th><th>Class</th><th>Event</th><th>Path</th><th>Detail</th></tr>';
+  for (const d of rows) {
+    const path = d.event === 'reroute' || d.event === 'static_no_reroute' ? `P${d.path} → P${d.new_path}` : (d.path ? 'P' + d.path : '');
+    const dot = d.class !== '-' ? `<span class="dot" style="background:${classColor(d.class)}"></span> ` : '';
+    h += `<tr class="ev-${d.event}"><td>${new Date(d.time * 1000).toLocaleTimeString()}</td><td>${dot}${d.class}</td>
+      <td>${names[d.event] || d.event}</td><td>${path}</td><td>${d.detail.replace(/</g, '&lt;')}</td></tr>`;
+  }
+  document.getElementById('log').innerHTML = rows.length ? h : '<tr><td class="muted">No decisions yet.</td></tr>';
+}
+document.getElementById('showv').addEventListener('change', () => S && renderLog());
+
+// ---------------- requirements editor ----------------
+const FIELDS = [['label', 'text', 'lbl'], ['proto', ['udp', 'tcp']], ['src', ['h1', 'h2', 'h3']], ['dst', ['h4', 'h5', 'h6']],
+  ['port', 'number'], ['home', ['1', '2', '3']], ['demand', 'number'], ['size', 'number'], ['rtt_max', 'number'],
+  ['loss_max', 'number'], ['tput_min', 'number'], ['prefer', ['rtt', 'loss', 'free']]];
+const HEAD = ['Class', 'Label', 'Proto', 'Src', 'Dst', 'Port', 'Preferred path', 'Demand Mbit/s', 'Pkt bytes', 'Max RTT ms', 'Max loss %', 'Min tput Mbit/s', 'Prefer', ''];
+function cellHtml(name, f, v, isNew) {
+  const [k, type, cls] = f;
+  const lock = !isNew && ['proto', 'src', 'dst', 'port'].includes(k) && ['A', 'B', 'C'].includes(name);
+  if (Array.isArray(type)) {
+    return `<select data-k="${k}" ${lock ? 'disabled' : ''}>${type.map(o => `<option ${String(v) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  }
+  return `<input data-k="${k}" type="${type}" class="${cls || ''}" value="${v == null ? '' : v}" ${lock ? 'disabled' : ''} step="any">`;
+}
+function rowHtml(name, c, isNew) {
+  return `<tr data-name="${name}" ${isNew ? 'data-new="1"' : ''}><td>${isNew ? `<input data-k="__name" value="${name}" style="width:50px">` : '<b>' + name + '</b>'}</td>` +
+    FIELDS.map(f => '<td>' + cellHtml(name, f, c[f[0]], isNew) + '</td>').join('') +
+    `<td>${['A', 'B', 'C'].includes(name) && !isNew ? '' : '<button class="danger" onclick="this.closest(\'tr\').remove();reqDirty=true">Delete</button>'}</td></tr>`;
+}
+function loadReq(force) {
+  if (force) reqDirty = false;
+  const cfg = S.config;
+  if (!cfg.classes) return;
+  document.getElementById('req').innerHTML = '<tr>' + HEAD.map(h => `<th>${h}</th>`).join('') + '</tr>' +
+    Object.entries(cfg.classes).sort((a, b) => a[1].cookie - b[1].cookie).map(([n, c]) => rowHtml(n, c, false)).join('');
+  const p = cfg.params || {};
+  document.getElementById('p_viol').value = p.violations;
+  document.getElementById('p_hold').value = p.hold_down;
+  document.getElementById('p_rtt').value = p.rtt_margin;
+  document.getElementById('p_cap').value = p.cap_margin;
+}
+function addRow() {
+  const used = Object.keys(S.config.classes || {});
+  const name = 'DEFGHIJKLMNOPQ'.split('').find(l => !used.includes(l)) || 'X';
+  const ports = Object.values(S.config.classes || {}).map(c => c.port);
+  let port = 5003; while (ports.includes(port)) port++;
+  const c = {label: 'New app', proto: 'udp', src: 'h2', dst: 'h5', port, home: 3, demand: 1, size: 500, rtt_max: 60, loss_max: 3, tput_min: '', prefer: 'rtt'};
+  document.getElementById('req').insertAdjacentHTML('beforeend', rowHtml(name, c, true));
+  reqDirty = true;
+}
+document.getElementById('req').addEventListener('input', () => reqDirty = true);
+document.getElementById('req').addEventListener('change', () => reqDirty = true);
+['p_viol', 'p_hold', 'p_rtt', 'p_cap'].forEach(id => document.getElementById(id).addEventListener('input', () => reqDirty = true));
+function collectReq() {
+  const classes = {};
+  for (const tr of document.querySelectorAll('#req tr[data-name]')) {
+    const c = {};
+    tr.querySelectorAll('[data-k]').forEach(el => c[el.dataset.k] = el.value);
+    const name = tr.dataset.new ? c.__name.trim() : tr.dataset.name;
+    delete c.__name;
+    for (const k of ['port', 'home', 'demand', 'size', 'rtt_max', 'loss_max', 'tput_min']) c[k] = c[k] === '' ? null : Number(c[k]);
+    classes[name] = c;
+  }
+  return {mode: S.config.mode || 'adaptive', classes, params: {
+    violations: +document.getElementById('p_viol').value, hold_down: +document.getElementById('p_hold').value,
+    rtt_margin: +document.getElementById('p_rtt').value, cap_margin: +document.getElementById('p_cap').value}};
+}
+async function saveReq() {
+  const m = document.getElementById('reqmsg');
+  const ok = await post('/api/config', collectReq());
+  m.textContent = ok ? 'Saved.' : 'Not saved: see the message at the top.';
+  m.style.color = ok ? '#006c10' : css('--critical');
+  if (ok) { reqDirty = false; }
+}
+async function setMode(mode) {
+  if (!S) return;
+  const cfg = JSON.parse(JSON.stringify(S.config));
+  cfg.mode = mode;
+  await post('/api/config', cfg);
+}
+
+// ---------------- plain-words story ----------------
+const NEED_WORD = {rtt: 'round trip', loss: 'loss', tput: 'speed'};
+function linkChanges() {
+  const out = [];
+  for (const k of S.core_links) {
+    const st = S.links[k], d = S.design[k], ch = [];
+    if (st.bw != d.bw) ch.push(`bandwidth ${d.bw} → ${st.bw} Mbit/s`);
+    if (st.delay != d.delay) ch.push(`delay ${d.delay} → ${st.delay}`);
+    if (st.loss != d.loss) ch.push(`loss ${d.loss}% → ${st.loss}%`);
+    if (ch.length) out.push(`<b>${k}</b> (on P${{'s1-s2':1,'s2-s3':1,'s3-s8':1,'s1-s4':2,'s4-s5':2,'s5-s8':2}[k] || 3}): ${ch.join(', ')}`);
+  }
+  return out;
+}
+let linkSig = null, changeAt = null, changeKind = '', trafficSince = null;
+function trackTimers() {
+  const sig = JSON.stringify(S.links);
+  if (linkSig !== null && sig !== linkSig) {
+    changeAt = S.time;
+    const ch = linkChanges().join(' ');
+    changeKind = /loss/.test(ch) ? 'loss' : 'other';
+    if (!ch) changeAt = null;                          // everything reset
+  }
+  const first = linkSig === null;
+  linkSig = sig;
+  const any = Object.keys(S.config.classes || {}).some(n => sending(n));
+  if (any && trafficSince === null) trafficSince = first ? S.time - 60 : S.time;   // page opened mid-run: assume settled
+  if (!any) trafficSince = null;
+}
+function waitHint(ada) {
+  const t = S.time;
+  if (ada && ada.warmup_left > 0) return `<p class="wait">&#9203; Warm-up: wait ${fmt(ada.warmup_left, 0)} s. The controller decides nothing until its 20 s loss window is full.</p>`;
+  if (changeAt !== null) {
+    const goal = changeKind === 'loss' ? 40 : 30, done = t - changeAt;
+    const moved = (S.decisions || []).some(d => ['reroute', 'static_no_reroute', 'no_feasible_path'].includes(d.event) && d.time > changeAt);
+    if (moved) return `<p class="wait done">&#10003; The controller has reacted (${fmt(done, 0)} s after the change). Point at the log and the map, take your screenshot.</p>`;
+    if (done < goal) return `<p class="wait">&#9203; Link changed ${fmt(done, 0)} s ago. Wait about ${fmt(goal - done, 0)} s more (${changeKind === 'loss' ? 'loss is averaged over 20 s, so it rises slowly' : '3 violations in a row take about 6 s'}).</p>`;
+    return `<p class="wait">Link changed ${fmt(done, 0)} s ago. No move yet: either the change does not break any requirement, or no other path fits. Check the lines below.</p>`;
+  }
+  if (trafficSince !== null && t - trafficSince < 60) return `<p class="wait">&#9203; Baseline settling: wait ${fmt(60 - (t - trafficSince), 0)} s more before changing a link (the terminal checklist waits 60 s too).</p>`;
+  if (trafficSince !== null) return '<p class="wait done">&#10003; Baseline is steady. Ready for a test.</p>';
+  return '';
+}
+function renderStory() {
+  trackTimers();
+  const ada = S.adaptive, mon = S.monitor, t = S.time;
+  const up = ada && t - ada.time < 6, probes = mon && mon.probe_fresh && t - mon.time < 6;
+  const mode = up ? ada.mode : (S.config.mode || 'adaptive');
+  const need = up ? ada.params.violations : 3;
+  const names = Object.keys(S.config.classes || {});
+  const active = names.filter(n => sending(n));
+  const changes = linkChanges();
+  const bad = names.filter(n => up && probes && sending(n) && ada.classes[n] && ada.classes[n].reason);
+  const recent = (S.decisions || []).filter(d => ['reroute', 'static_no_reroute'].includes(d.event) && t - d.time < 90);
+  const done = [up && probes && active.length > 0, up && ada.warmup_left === 0, changes.length > 0, bad.length > 0 || recent.length > 0, recent.length > 0];
+  const labels = ['1 Start traffic', '2 Warm-up 20 s', '3 Change a link', '4 Violations (3 in a row)', mode === 'static' ? '5 Static: detected, not rerouted' : '5 Reroute', '6 Verify in the switch'];
+  let nowI = done.findIndex(x => !x); if (nowI < 0) nowI = 5;
+  if (nowI === 3 && !changes.length) nowI = 2;
+  let h = '<ul class="steps">' + labels.map((l, i) => `<li class="${i < nowI ? 'done' : i === nowI ? 'now' : ''}">${l}</li>`).join('') + '</ul>';
+  h += mode === 'adaptive'
+    ? '<p><b>Adaptive mode:</b> the controller checks every application every 2 s. After ' + need + ' violations in a row it reroutes that application to a path that meets its requirements, by changing one rule on S1 and one on S8.</p>'
+    : '<p><b>Static mode:</b> static application-aware routing. Each application keeps its current path; the controller still measures and logs violations, but never reroutes. Used for comparison with adaptive routing (Test 5).</p>';
+  if (!up) h += '<p class="bad">The controller is not running. Start osken-manager first.</p>';
+  else if (!probes) h += '<p class="bad">No probe data yet. Press "Start probes + all classes".</p>';
+  else if (ada.warmup_left > 0) h += `<p>Filling the 20 s loss window: ${fmt(ada.warmup_left, 0)} s left. No decisions until then.</p>`;
+  h += waitHint(up ? ada : null);
+  if (changes.length) h += '<p><b>Changed links:</b> ' + changes.join('; ') + '</p>';
+  if (changes.length > 1) h += '<p class="bad">More than one link is changed, so several tests are mixed together. Press Reset all for a clean test.</p>';
+  for (const n of names) {
+    const c = S.config.classes[n], a = up && ada.classes[n], p = a ? a.path : c.home;
+    const pm = probes ? mon.paths[String(p)] : null;
+    let line;
+    if (!sending(n)) line = '<span class="muted">not sending' + (S.traffic[n] ? ' yet (just started).' : '. Press Start.') + '</span>';
+    else if (!probes) line = '<span class="muted">sending on P' + p + ', but no probe data, so the controller cannot check it.</span>';
+    else if (!a || !a.active) line = '<span class="muted">sending on P' + p + ', warming up (20 s) before the first check.</span>';
+    else if (a.reason) line = `<span class="bad">violates its requirement on P${p}: ${a.reason}.</span>` + (a.count ? ` Violation ${a.count} of ${need}.` : ' Still violating its requirement, counting again.') +
+      (mode === 'static' ? ' Static mode, so it will stay.' : a.count >= need - 1 ? ' One more and it is rerouted (if another path fits).' : '');
+    else if (a.hold_left > 0) line = `<span class="ok">rerouted to P${p}.</span> Hold-down: stays ${fmt(a.hold_left, 0)} s more to avoid route flapping.`;
+    else {
+      const parts = [];
+      if (pm && c.rtt_max != null) parts.push(`RTT ${fmt(pm.rtt_ms, 0)} ms (max ${c.rtt_max})`);
+      if (pm && c.loss_max != null) parts.push(`loss ${fmt(pm.loss_pct)}% (max ${c.loss_max})`);
+      if (c.tput_min != null) { const r = mon && mon.classes ? mon.classes[n] : null; parts.push(`throughput ${fmt(r)} Mbit/s (min ${c.tput_min})`); }
+      line = `<span class="ok">meets its requirements on P${p}:</span> ${parts.join(', ')}.`;
+    }
+    const nf = (S.decisions || []).filter(d => d.class === n && d.event === 'no_feasible_path' && t - d.time < 15).pop();
+    if (sending(n) && probes && a && a.reason && nf) line += ` <span class="bad">No other path fits right now (${nf.detail.replace(/</g, '&lt;')}), so it stays and keeps trying.</span>`;
+    h += `<div class="cl"><span class="dot" style="background:${classColor(n)}"></span><span><b>${n}</b> <span class="muted">${c.label || ''}</span>: ${line}</span></div>`;
+  }
+  const last = recent[recent.length - 1];
+  const SAY = ['', '', '', '', '',
+    last ? `Verify at mininet>: <code>sh ovs-ofctl -O OpenFlow13 dump-flows s1 | grep ${(S.config.classes[last.class] || {}).port || ''}</code> shows output:${{1: 4, 2: 5, 3: 6}[last.event === 'reroute' ? last.new_path : last.path]} (S1 port 4/5/6 = P1/P2/P3).`
+      : 'Verify with dump-flows on S1: output:4/5/6 = P1/P2/P3.'];
+  if (nowI === 5) h += `<p class="sayit">${SAY[5]}</p>`;   // only the verification command
+  document.getElementById('story').innerHTML = h;
+}
+
+// ---------------- moving packets (drawn from live state) ----------------
+let pk = [], drops = [], pkAcc = {}, pkLast = 0;
+const RATE = {A: 6, B: 9, C: 3};
+function curPath(n) { const c = S.config.classes[n], a = S.adaptive && S.adaptive.classes[n]; return a ? a.path : c.home; }
+function segs(n) {
+  const c = S.config.classes[n], p = curPath(n);
+  const [m1, m2] = MID[p];
+  return [[c.src, 's1', null], ['s1', m1, 's1-' + m1], [m1, m2, m1 + '-' + m2], [m2, 's8', m2 + '-s8'], ['s8', c.dst, null]];
+}
+function probeSegs(p) { const [m1, m2] = MID[p]; return [['h1', 's1', null], ['s1', m1, 's1-' + m1], [m1, m2, m1 + '-' + m2], [m2, 's8', m2 + '-s8'], ['s8', 'h4', null]]; }
+function segTime(k) { if (!k) return 0.2; const d = ms(S.links[k].delay) || 0; return Math.min(3, 0.25 + d * 0.03); }
+function sending(n) {
+  // real evidence only: the receiver log is fresh, or S1/S8 counters show the class moving data.
+  // (The controller's "active" flag freezes when probes stop, so it is not used here.)
+  const c = S.config.classes[n], app = S.apps[n], mon = S.monitor;
+  if (app && S.time - app.time < 5 && app.mbps > 0.05) return true;
+  return !!(mon && S.time - mon.time < 6 && mon.classes && (mon.classes[n] || 0) >= 0.2 * c.demand);
+}
+function probesFresh() { const m = S.monitor; return !!(m && m.probe_fresh && S.time - m.time < 6); }
+function pkFrame(ts) {
+  const dt = Math.min(0.05, (ts - (pkLast || ts)) / 1000); pkLast = ts;
+  const g = document.getElementById('pk'), on = document.getElementById('showpk').checked;
+  if (!S || !on || matchMedia('(prefers-reduced-motion: reduce)').matches) { if (g) g.innerHTML = ''; pk = []; requestAnimationFrame(pkFrame); return; }
+  for (const n of Object.keys(S.config.classes || {})) {
+    if (!sending(n)) continue;
+    pkAcc[n] = (pkAcc[n] || 0) + dt * (RATE[n] || 4);
+    while (pkAcc[n] >= 1) { pkAcc[n]--; pk.push({n, p: curPath(n), col: classColor(n), r: 4.5, s: segs(n), i: 0, f: 0}); }
+  }
+  if (S.monitor && S.monitor.probe_fresh) {
+    pkAcc._p = (pkAcc._p || 0) + dt * 1.5;
+    while (pkAcc._p >= 1) { pkAcc._p--; for (const p of [1, 2, 3]) pk.push({col: css('--text-secondary'), r: 2.2, s: probeSegs(p), i: 0, f: 0}); }
+  }
+  let out = '';
+  for (const q of pk) {
+    if (q.n && S.config.classes[q.n] && curPath(q.n) !== q.p) {   // rerouted: packets not yet past S1 take the new path
+      if (q.i === 0 || (q.i === 1 && q.f < 0.5)) { q.s = segs(q.n); q.p = curPath(q.n); if (q.i === 1) q.f = 0; }
+      else q.p = curPath(q.n);                                     // already on the old path: let it finish there
+    }
+    const sg = q.s[q.i];
+    q.f += dt / segTime(sg[2]);
+    if (q.f >= 1) {
+      if (sg[2] && Math.random() < (S.links[sg[2]].loss || 0) / 100 * 3) { const e = POS[sg[1]]; drops.push({x: e[0], y: e[1] - 8, a: 1}); q.dead = 1; continue; }
+      q.i++; q.f = 0;
+      if (q.i >= q.s.length) { q.dead = 1; continue; }
+    }
+    const s2 = q.s[q.i], A = POS[s2[0]], B = POS[s2[1]];
+    out += `<circle cx="${(A[0] + (B[0] - A[0]) * q.f).toFixed(1)}" cy="${(A[1] + (B[1] - A[1]) * q.f).toFixed(1)}" r="${q.r}" fill="${q.col}"/>`;
+  }
+  pk = pk.filter(q => !q.dead);
+  for (const d of drops) { d.a -= dt * 0.9; d.y -= dt * 12; out += `<text x="${d.x}" y="${d.y.toFixed(1)}" text-anchor="middle" style="fill:${css('--critical')};font-weight:800;font-size:14px" opacity="${Math.max(0, d.a).toFixed(2)}">&times;</text>`; }
+  drops = drops.filter(d => d.a > 0);
+  g.innerHTML = out;
+  requestAnimationFrame(pkFrame);
+}
+requestAnimationFrame(pkFrame);
+
+setupCharts();
+poll();
+setInterval(poll, POLL);
+window.addEventListener('resize', () => S && renderCharts());
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+{
+ "mode": "adaptive",
+ "params": {
+  "violations": 3,
+  "hold_down": 30,
+  "rtt_margin": 0.8,
+  "cap_margin": 1.2
+ },
+ "classes": {
+  "A": {
+   "label": "Real-time communication",
+   "cookie": 1,
+   "proto": "udp",
+   "src": "h1",
+   "dst": "h4",
+   "port": 5001,
+   "home": 1,
+   "demand": 2.0,
+   "size": 1000,
+   "rtt_max": 50.0,
+   "loss_max": 4.0,
+   "tput_min": null,
+   "prefer": "rtt"
+  },
+  "B": {
+   "label": "Bulk data transfer",
+   "cookie": 2,
+   "proto": "tcp",
+   "src": "h2",
+   "dst": "h5",
+   "port": 5201,
+   "home": 2,
+   "demand": 10.0,
+   "size": null,
+   "rtt_max": null,
+   "loss_max": null,
+   "tput_min": 8.0,
+   "prefer": "free"
+  },
+  "C": {
+   "label": "Reliability-sensitive transactions",
+   "cookie": 3,
+   "proto": "udp",
+   "src": "h3",
+   "dst": "h6",
+   "port": 5002,
+   "home": 3,
+   "demand": 1.0,
+   "size": 200,
+   "rtt_max": 80.0,
+   "loss_max": 1.0,
+   "tput_min": null,
+   "prefer": "loss"
+  }
+ }
+}
